@@ -12,11 +12,13 @@ import {
   tray,
 } from "./board.ts";
 import { boardSize, createShuffledSlots, scoreBoard, type Slots } from "./puzzle.ts";
+import { shareResult } from "./share.ts";
 import { loadGame, saveGame } from "./storage.ts";
 
 const timer = requireElement("#timer");
 const undoButton = requireElement<HTMLButtonElement>("#undoMove");
 const replayButton = requireElement<HTMLButtonElement>("#again");
+const shareButton = requireElement<HTMLButtonElement>("#share");
 const soundButton = requireElement<HTMLButtonElement>("#audio");
 const instructions = requireElement<HTMLDialogElement>("#info");
 const resetDialog = requireElement<HTMLDialogElement>("#resetGame");
@@ -80,7 +82,7 @@ function renderGame(): void {
   requireElement("#matched").textContent = String(score.matches);
   requireElement("#counts").innerHTML = pairCounts;
   requireElement("#victory").hidden = !score.solved;
-  replayButton.hidden = !score.solved;
+  requireElement("#finishedActions").hidden = !score.solved;
   undoButton.disabled = !moveHistory.length || score.solved;
 
   if (score.solved) {
@@ -382,6 +384,26 @@ function handleTileKey(event: KeyboardEvent, tileIndex: number): void {
   }
 }
 
+// Sharing results
+
+let shareLabelTimeout: number | undefined;
+
+function showShareStatus(message: string): void {
+  const label = requireElement("#shareLabel");
+
+  label.textContent = message;
+  announce(message);
+  window.clearTimeout(shareLabelTimeout);
+  shareLabelTimeout = window.setTimeout(() => (label.textContent = "Share"), 2000);
+}
+
+async function shareFinishedGame(): Promise<void> {
+  const outcome = await shareResult(timer.textContent ?? "");
+
+  if (outcome === "copied") showShareStatus("Copied!");
+  else if (outcome === "failed") showShareStatus("Copy failed");
+}
+
 // Controls and dialogs
 
 function updateSoundButton(): void {
@@ -402,6 +424,7 @@ function showDialog(dialog: HTMLDialogElement): void {
 requireElement("#help").onclick = () => showDialog(instructions);
 undoButton.onclick = undoMove;
 replayButton.onclick = resetGame;
+shareButton.onclick = shareFinishedGame;
 
 soundButton.onclick = () => {
   soundEnabled = !soundEnabled;

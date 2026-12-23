@@ -46,6 +46,9 @@
         <symbol id="rotate" viewBox="0 0 24 24">
           <path d="M21 4v6h-6m5.8 0a9 9 0 1 0-.7 6" />
         </symbol>
+        <symbol id="shareIcon" viewBox="0 0 24 24">
+          <path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+        </symbol>
         <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
       </defs>
     </svg>
@@ -148,10 +151,16 @@
           Reset
         </button>
       </div>
-      <button id="again" class="primary" hidden>
-        <svg><use href="#reset" /></svg>
-        Play again
-      </button>
+      <div id="finishedActions" hidden>
+        <button id="share">
+          <svg><use href="#shareIcon" /></svg>
+          <span id="shareLabel">Share</span>
+        </button>
+        <button id="again" class="primary">
+          <svg><use href="#reset" /></svg>
+          Play again
+        </button>
+      </div>
     </main>
 
     <div id="announce" class="sr" role="status"></div>

@@ -44,6 +44,7 @@ button,
 .guide > span,
 h1,
 .actions,
+#finishedActions,
 .guide,
 nav,
 .stats,
@@ -320,11 +321,12 @@ main {
   margin-right: 14px;
 }
 .actions,
+#finishedActions,
 .choices {
   gap: 14px;
 }
 .actions button,
-#again,
+#finishedActions button,
 dialog button:not(.close) {
   height: 49px;
   min-width: 125px;
@@ -338,20 +340,20 @@ dialog button:not(.close) {
     transform 0.15s;
 }
 .actions button:enabled:hover,
-#again:hover,
+#finishedActions button:hover,
 dialog button:not(.close):hover {
   background: #fffdf8;
   transform: translateY(-1px);
 }
 button.primary,
-#again.primary,
+#finishedActions .primary,
 dialog button.primary {
   background: var(--green);
   border-color: var(--green);
   color: white;
 }
 button.primary:enabled:hover,
-#again.primary:hover,
+#finishedActions .primary:hover,
 dialog button.primary:hover {
   background: #2d6757;
 }
@@ -448,7 +450,7 @@ summary {
 .won .tile .touch {
   cursor: default;
 }
-#again {
+#finishedActions {
   margin-top: var(--gap);
 }
 .tile .face {
@@ -489,7 +491,7 @@ summary {
     margin: 6px 0;
   }
   .actions button,
-  #again {
+  #finishedActions button {
     height: 36px;
     font-size: 14px;
     min-width: 105px;
@@ -581,11 +583,12 @@ summary {
     transform: none;
   }
   .actions,
+  #finishedActions,
   .choices {
     gap: 8px;
   }
   .actions button,
-  #again,
+  #finishedActions button,
   dialog button:not(.close) {
     height: 44px;
     min-width: 0;
@@ -649,7 +652,7 @@ summary {
     margin: 6px 0 9px;
   }
   .actions button,
-  #again {
+  #finishedActions button {
     height: 40px;
   }
   #victory h2 {
