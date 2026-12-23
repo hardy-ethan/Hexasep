@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f6f3eb" />
+    <title>Hexsep · A hexagon matching puzzle</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="generated/hexsep.js" defer></script>
+  </head>
+  <body>
+    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 6.5V12l3.5 2" />
+        </symbol>
+        <symbol id="link" viewBox="0 0 24 24">
+          <path
+            d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"
+          />
+        </symbol>
+        <symbol id="sound" viewBox="0 0 24 24">
+          <path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15 8a5.7 5.7 0 0 1 0 8M18 5a9.8 9.8 0 0 1 0 14" />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M11 4 5.5 9H2v6h3.5l5.5 5zM16 9.5l5 5m-5 0 5-5" />
+        </symbol>
+        <symbol id="question" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.3" />
+          <path
+            d="M9.4 9a2.7 2.7 0 1 1 4.4 2.4c-1.3.9-1.8 1.1-1.8 2.3M12 17h.02"
+            stroke-width="2"
+          />
+        </symbol>
+        <symbol id="undo" viewBox="0 0 24 24">
+          <path d="m9 5-6 5 6 5M4 10h10a7 7 0 0 1 7 7v2" />
+        </symbol>
+        <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.2 10a9 9 0 1 1 .7 6" /></symbol>
+        <symbol id="drag" viewBox="0 0 24 24">
+          <path
+            d="M12 2v20M2 12h20M8.5 5.5 12 2l3.5 3.5m0 13L12 22l-3.5-3.5m-3-10L2 12l3.5 3.5m13 0L22 12l-3.5-3.5"
+          />
+        </symbol>
+        <symbol id="rotate" viewBox="0 0 24 24">
+          <path d="M21 4v6h-6m5.8 0a9 9 0 1 0-.7 6" />
+        </symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      </defs>
+    </svg>
+
+    <header>
+      <h1>
+        <img src="assets/mark.svg" alt="" />
+        Hexsep
+      </h1>
+      <div class="stats">
+        <span>
+          <svg><use href="#clock" /></svg>
+          <time id="timer">00:00</time>
+        </span>
+        <span>
+          <svg><use href="#link" /></svg>
+          <strong id="matched">0</strong>
+          <span class="total">/ 12</span>
+          matches
+        </span>
+      </div>
+      <nav aria-label="Game settings">
+        <button id="audio" aria-label="Mute sound" title="Mute sound">
+          <svg><use href="#sound" /></svg>
+        </button>
+        <button id="help" aria-label="How to play">
+          <svg><use href="#question" /></svg>
+          <span>How to play</span>
+        </button>
+      </nav>
+    </header>
+
+    <main>
+      <div id="table">
+        <section id="board" aria-label="Puzzle board">
+          <svg id="wood" viewBox="-320 -284 640 580" aria-hidden="true">
+            <defs>
+              <clipPath id="outline">
+                <path
+                  d="M-154-276.8H154Q160-276.8 163-271.6L316.6-5Q319.4 0 319.4 5V12Q319.4 15 316.6 17L163 283.6Q160 288.8 154 288.8H-154Q-160 288.8-163 283.6L-316.6 17Q-319.4 15-319.4 12V5Q-319.4 0-316.6-5L-163-271.6Q-160-276.8-154-276.8Z"
+                />
+              </clipPath>
+              <linearGradient id="sheen" x2=".2" y2="1">
+                <stop stop-color="#321709" stop-opacity=".32" />
+                <stop offset=".1" stop-color="#301608" stop-opacity=".07" />
+                <stop offset="1" stop-color="#fff0c3" stop-opacity=".1" />
+              </linearGradient>
+              <g id="decoration" transform="translate(0 -248)" fill="#884511" opacity=".75">
+                <path
+                  d="M0-8Q1-2 7 0Q1 2 0 8Q-1 2-7 0Q-1-2 0-8M-13-2.5-10 0-13 2.5-16 0ZM13-2.5 16 0 13 2.5 10 0Z"
+                />
+              </g>
+            </defs>
+            <image
+              href="assets/board.jpg"
+              x="-320"
+              y="-284"
+              width="640"
+              height="580"
+              clip-path="url(#outline)"
+            />
+            <use href="#decoration" transform="rotate(0)" />
+            <use href="#decoration" transform="rotate(60)" />
+            <use href="#decoration" transform="rotate(120)" />
+            <use href="#decoration" transform="rotate(180)" />
+            <use href="#decoration" transform="rotate(240)" />
+            <use href="#decoration" transform="rotate(300)" />
+          </svg>
+        </section>
+
+        <section id="rack" aria-label="Loose tiles">
+          <div id="victory" role="status" hidden>
+            <img src="assets/mark.svg" alt="" />
+            <h2>Puzzle solved!</h2>
+            <p>You matched all 12 pairs in <b id="finish"></b>.</p>
+            <div id="pairs"></div>
+          </div>
+        </section>
+        <div id="pieces"></div>
+      </div>
+
+      <div class="guide">
+        <span>
+          <svg><use href="#drag" /></svg>
+          Drag to move
+        </span>
+        <span>
+          <svg><use href="#rotate" /></svg>
+          <span id="tap">Click to rotate</span>
+        </span>
+      </div>
+
+      <div class="actions">
+        <button id="undoMove" title="Undo (Ctrl or ⌘ Z)" disabled>
+          <svg><use href="#undo" /></svg>
+          Undo
+        </button>
+        <button id="startOver">
+          <svg><use href="#reset" /></svg>
+          Reset
+        </button>
+      </div>
+      <button id="again" class="primary" hidden>
+        <svg><use href="#reset" /></svg>
+        Play again
+      </button>
+    </main>
+
+    <div id="announce" class="sr" role="status"></div>
+
+    <dialog id="info" aria-labelledby="heading">
+      <button class="close" aria-label="Close">
+        <svg><use href="#close" /></svg>
+      </button>
+      <h2 id="heading">How to play</h2>
+      <p>
+        Fit all seven tiles into the board. Every pair of touching edges must show the same shape.
+        Match each shape twice to complete all 12 pairs.
+      </p>
+      <div id="counts"></div>
+      <p>
+        <b>Drag</b>
+        to place, swap, or return a tile to the tray.
+        <b>Click or tap</b>
+        to rotate it one step clockwise.
+      </p>
+      <p>A green check marks a match. A red X means the two shapes differ.</p>
+      <details>
+        <summary>Keyboard controls</summary>
+        <p>
+          Press Tab to select a tile. Press Enter to rotate it clockwise, or Shift + Enter to rotate
+          it counterclockwise. Press Space to pick it up. Use the arrow keys to choose a position.
+          Then press Space to drop the tile or Esc to cancel. Press Delete to return a tile to the
+          tray.
+        </p>
+      </details>
+      <button class="primary dismiss">Got it</button>
+    </dialog>
+
+    <dialog id="resetGame" aria-labelledby="resetHeading">
+      <h2 id="resetHeading">Reset puzzle?</h2>
+      <p>All seven tiles will return to the tray and the timer will reset.</p>
+      <div class="choices">
+        <button class="dismiss">Cancel</button>
+        <button class="primary" id="confirm">Reset</button>
+      </div>
+    </dialog>
+  </body>
+</html>

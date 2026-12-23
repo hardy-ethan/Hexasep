@@ -1,0 +1,492 @@
+import { playChime } from "./audio.ts";
+import {
+  dropTargets,
+  locationName,
+  measurePositions,
+  positionElement,
+  renderBoard,
+  renderPairCounts,
+  requireElement,
+  table,
+  tileButtons,
+  tray,
+} from "./board.ts";
+import { boardSize, createShuffledSlots, scoreBoard, type Slots } from "./puzzle.ts";
+import { loadGame, saveGame } from "./storage.ts";
+
+const timer = requireElement("#timer");
+const undoButton = requireElement<HTMLButtonElement>("#undoMove");
+const replayButton = requireElement<HTMLButtonElement>("#again");
+const soundButton = requireElement<HTMLButtonElement>("#audio");
+const instructions = requireElement<HTMLDialogElement>("#info");
+const resetDialog = requireElement<HTMLDialogElement>("#resetGame");
+
+const savedGame = loadGame();
+let slots = savedGame?.slots ?? createShuffledSlots();
+let moveHistory = savedGame?.history ?? [];
+let hasStarted = savedGame?.playing ?? false;
+let elapsedMilliseconds = savedGame?.elapsed ?? 0;
+let soundEnabled = savedGame?.sound ?? true;
+let score = scoreBoard(slots);
+let positions = measurePositions();
+let timerStartedAt: number | null = null;
+
+// Timing and persistence
+
+function elapsedTime(): number {
+  if (timerStartedAt === null) return elapsedMilliseconds;
+  return elapsedMilliseconds + (performance.now() - timerStartedAt);
+}
+
+function updateClock(): void {
+  const totalSeconds = Math.floor(elapsedTime() / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  timer.textContent = [minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+}
+
+function pauseTimer(): void {
+  elapsedMilliseconds = elapsedTime();
+  timerStartedAt = null;
+  updateClock();
+}
+
+function resumeTimer(): void {
+  if (!hasStarted || timerStartedAt !== null || score.solved) return;
+  if (document.hidden || document.querySelector("dialog[open]")) return;
+
+  timerStartedAt = performance.now();
+}
+
+function saveProgress(): void {
+  saveGame({
+    slots,
+    history: moveHistory,
+    playing: hasStarted,
+    elapsed: elapsedTime(),
+    sound: soundEnabled,
+  });
+}
+
+function announce(message: string): void {
+  requireElement("#announce").textContent = message;
+}
+
+function renderGame(): void {
+  renderBoard(slots, positions, score);
+
+  const pairCounts = renderPairCounts(score);
+  requireElement("#matched").textContent = String(score.matches);
+  requireElement("#counts").innerHTML = pairCounts;
+  requireElement("#victory").hidden = !score.solved;
+  replayButton.hidden = !score.solved;
+  undoButton.disabled = !moveHistory.length || score.solved;
+
+  if (score.solved) {
+    requireElement("#finish").textContent = timer.textContent;
+    requireElement("#pairs").innerHTML = pairCounts;
+  }
+}
+
+// Moves and undo
+
+function commitMove(nextSlots: Slots, action: "rotate" | "drop"): void {
+  if (score.solved || selection) return;
+
+  const previousMatches = score.matches;
+
+  moveHistory.push(slots);
+  slots = nextSlots;
+  score = scoreBoard(slots);
+  hasStarted = true;
+
+  if (score.solved) pauseTimer();
+  else resumeTimer();
+
+  renderGame();
+  saveProgress();
+  announce(`${score.matches} of 12 pairs matched`);
+
+  if (soundEnabled) {
+    const moveSound = score.matches > previousMatches ? "match" : action;
+    playChime(score.solved ? "win" : moveSound);
+  }
+
+  if (score.solved) replayButton.focus({ preventScroll: true });
+}
+
+function rotateTile(slotIndex: number, turns: number): void {
+  const tile = slots[slotIndex];
+  if (!tile) return;
+
+  const nextSlots = slots.slice();
+  nextSlots[slotIndex] = { ...tile, turns: tile.turns + turns };
+
+  commitMove(nextSlots, "rotate");
+}
+
+function moveTile(source: number, destination: number): void {
+  if (destination === source || destination < 0) return renderGame();
+
+  const nextSlots = slots.slice();
+  [nextSlots[source], nextSlots[destination]] = [nextSlots[destination], nextSlots[source]];
+
+  commitMove(nextSlots, "drop");
+}
+
+function undoMove(): void {
+  if (score.solved || selection) return;
+
+  const previousSlots = moveHistory.pop();
+  if (!previousSlots) return;
+
+  slots = previousSlots;
+  score = scoreBoard(slots);
+  renderGame();
+  saveProgress();
+
+  announce(`Move undone. ${score.matches} of 12 pairs matched`);
+  if (soundEnabled) playChime("drop");
+}
+
+function resetGame(): void {
+  cancelSelection();
+  slots = createShuffledSlots();
+  score = scoreBoard(slots);
+  moveHistory = [];
+  hasStarted = false;
+  elapsedMilliseconds = 0;
+  timerStartedAt = null;
+
+  updateClock();
+  renderGame();
+  saveProgress();
+  announce("Puzzle reset");
+}
+
+// Shared selection state
+
+interface Selection {
+  source: number;
+  destination: number;
+  button: HTMLButtonElement;
+}
+
+interface PointerSelection extends Selection {
+  pointerIdentifier: number;
+  startLeft: number;
+  startTop: number;
+  moved: boolean;
+}
+
+let selection: Selection | PointerSelection | null = null;
+
+function findTileSlot(tileIndex: number): number {
+  return slots.findIndex((tile) => tile?.tileIndex === tileIndex);
+}
+
+function findEmptyTraySlot(): number {
+  return slots.findIndex((tile, slotIndex) => slotIndex >= boardSize && !tile);
+}
+
+function highlightDestination(destination: number): void {
+  dropTargets.forEach((target, slotIndex) => {
+    const active = slotIndex === destination;
+
+    target.classList.toggle("active", active);
+    target.hidden = slotIndex >= boardSize && !active && slots[slotIndex] !== null;
+  });
+}
+
+function releaseSelection(): void {
+  highlightDestination(-1);
+  selection?.button.classList.remove("dragging", "moving");
+  selection = null;
+}
+
+function cancelSelection(): void {
+  if (!selection) return;
+
+  releaseSelection();
+  renderGame();
+}
+
+// Pointer input
+
+function beginPointerSelection(event: PointerEvent, tileIndex: number): void {
+  if (score.solved || selection || event.button !== 0) return;
+
+  const source = findTileSlot(tileIndex);
+  const button = tileButtons[tileIndex];
+
+  selection = {
+    source,
+    destination: source,
+    button,
+    pointerIdentifier: event.pointerId,
+    startLeft: event.clientX,
+    startTop: event.clientY,
+    moved: false,
+  };
+
+  button.setPointerCapture(event.pointerId);
+}
+
+function containsPointer(bounds: DOMRect, event: MouseEvent): boolean {
+  return (
+    event.clientX >= bounds.left &&
+    event.clientX <= bounds.right &&
+    event.clientY >= bounds.top &&
+    event.clientY <= bounds.bottom
+  );
+}
+
+function closestSlot(pointerLeft: number, pointerTop: number): number {
+  let destination = -1;
+  let shortestDistance = Infinity;
+
+  positions.forEach((position, slotIndex) => {
+    const distance = Math.hypot(position.centerLeft - pointerLeft, position.centerTop - pointerTop);
+
+    if (distance < position.width * 0.64 && distance < shortestDistance) {
+      shortestDistance = distance;
+      destination = slotIndex;
+    }
+  });
+
+  return destination;
+}
+
+function trackPointer(event: PointerEvent): void {
+  if (
+    !selection ||
+    !("pointerIdentifier" in selection) ||
+    selection.pointerIdentifier !== event.pointerId
+  )
+    return;
+
+  const movement = Math.hypot(
+    event.clientX - selection.startLeft,
+    event.clientY - selection.startTop,
+  );
+  if (!selection.moved && movement < 5) return;
+
+  selection.moved = true;
+  selection.button.classList.add("dragging", "moving");
+
+  const bounds = table.getBoundingClientRect();
+  const centerLeft = event.clientX - bounds.left;
+  const centerTop = event.clientY - bounds.top;
+  let destination = closestSlot(centerLeft, centerTop);
+
+  if (
+    destination < 0 &&
+    selection.source < boardSize &&
+    containsPointer(tray.getBoundingClientRect(), event)
+  ) {
+    destination = findEmptyTraySlot();
+  }
+
+  selection.destination = destination;
+  highlightDestination(destination);
+
+  const width = positions[destination < 0 ? selection.source : destination].width;
+  positionElement(selection.button, { centerLeft, centerTop, width });
+}
+
+function finishPointerSelection(event: PointerEvent): void {
+  if (
+    !selection ||
+    !("pointerIdentifier" in selection) ||
+    selection.pointerIdentifier !== event.pointerId
+  )
+    return;
+
+  trackPointer(event);
+  const { source, destination, moved } = selection;
+  releaseSelection();
+
+  if (moved) moveTile(source, destination);
+  else rotateTile(source, event.shiftKey ? -1 : 1);
+}
+
+// Keyboard input
+
+const arrowDirections = new Map([
+  ["ArrowLeft", [-1, 0]],
+  ["ArrowRight", [1, 0]],
+  ["ArrowUp", [0, -1]],
+  ["ArrowDown", [0, 1]],
+]);
+
+function adjacentSlot(currentSlot: number, horizontal: number, vertical: number): number {
+  const origin = positions[currentSlot];
+  let destination = currentSlot;
+  let shortestDistance = Infinity;
+
+  positions.forEach((position, slotIndex) => {
+    const horizontalOffset = position.centerLeft - origin.centerLeft;
+    const verticalOffset = position.centerTop - origin.centerTop;
+    const forward = horizontalOffset * horizontal + verticalOffset * vertical;
+    const sideways = Math.abs(horizontalOffset * vertical - verticalOffset * horizontal);
+
+    // Allow diagonal neighbors on the staggered rows, but prefer straighter moves.
+    const distance = forward + sideways * 1.6;
+    if (forward > 1 && sideways <= forward * 1.2 && distance < shortestDistance) {
+      shortestDistance = distance;
+      destination = slotIndex;
+    }
+  });
+
+  return destination;
+}
+
+function handleTileKey(event: KeyboardEvent, tileIndex: number): void {
+  if (score.solved || (selection && "pointerIdentifier" in selection)) return;
+  if (event.key === "Tab") return cancelSelection();
+
+  const source = findTileSlot(tileIndex);
+  const direction = arrowDirections.get(event.key);
+
+  if (event.key === "Enter" && !selection) {
+    event.preventDefault();
+    return rotateTile(source, event.shiftKey ? -1 : 1);
+  }
+
+  if (event.key === " " || event.key === "Enter") {
+    event.preventDefault();
+    if (event.repeat) return;
+
+    if (selection) {
+      const { source, destination } = selection;
+      releaseSelection();
+      moveTile(source, destination);
+    } else {
+      selection = { source, destination: source, button: tileButtons[tileIndex] };
+      highlightDestination(source);
+      announce("Tile picked up. Use the arrow keys to choose a position.");
+    }
+  } else if (selection && direction) {
+    event.preventDefault();
+
+    const [horizontal, vertical] = direction;
+    const destination = adjacentSlot(selection.destination, horizontal, vertical);
+
+    selection.destination = destination;
+    highlightDestination(destination);
+    announce(locationName(destination) + (slots[destination] ? ", occupied" : ""));
+  } else if (!selection && ["Backspace", "Delete"].includes(event.key) && source < boardSize) {
+    event.preventDefault();
+    moveTile(source, findEmptyTraySlot());
+  }
+}
+
+// Controls and dialogs
+
+function updateSoundButton(): void {
+  soundButton.title = soundEnabled ? "Mute sound" : "Unmute sound";
+  soundButton.setAttribute("aria-label", soundButton.title);
+  requireElement<SVGUseElement>("#audio use").setAttribute(
+    "href",
+    soundEnabled ? "#sound" : "#mute",
+  );
+}
+
+function showDialog(dialog: HTMLDialogElement): void {
+  cancelSelection();
+  pauseTimer();
+  dialog.showModal();
+}
+
+requireElement("#help").onclick = () => showDialog(instructions);
+undoButton.onclick = undoMove;
+replayButton.onclick = resetGame;
+
+soundButton.onclick = () => {
+  soundEnabled = !soundEnabled;
+  updateSoundButton();
+  saveProgress();
+  if (soundEnabled) playChime("rotate");
+};
+
+requireElement("#startOver").onclick = () => {
+  if (hasStarted && !score.solved) showDialog(resetDialog);
+  else resetGame();
+};
+
+requireElement("#confirm").onclick = () => {
+  resetDialog.close();
+  resetGame();
+};
+
+for (const dialog of [instructions, resetDialog]) {
+  dialog.addEventListener("close", resumeTimer);
+
+  dialog.querySelectorAll<HTMLButtonElement>(".close, .dismiss").forEach((button) => {
+    button.onclick = () => dialog.close();
+  });
+
+  dialog.addEventListener("click", (event) => {
+    if (!containsPointer(dialog.getBoundingClientRect(), event)) dialog.close();
+  });
+}
+
+// Input and page lifecycle
+
+tileButtons.forEach((button, tileIndex) => {
+  button.addEventListener("pointerdown", (event) => beginPointerSelection(event, tileIndex));
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+  button.addEventListener("keydown", (event) => handleTileKey(event, tileIndex));
+
+  button.addEventListener("click", (event) => {
+    if (event.detail === 0 && !selection) rotateTile(findTileSlot(tileIndex), 1);
+  });
+});
+
+window.addEventListener("pointermove", trackPointer);
+window.addEventListener("pointerup", finishPointerSelection);
+window.addEventListener("pointercancel", cancelSelection);
+window.addEventListener("blur", cancelSelection);
+window.addEventListener("pagehide", saveProgress);
+
+window.addEventListener("keydown", (event) => {
+  if (document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape") cancelSelection();
+
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+    event.preventDefault();
+    undoMove();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    cancelSelection();
+    pauseTimer();
+    saveProgress();
+  } else {
+    resumeTimer();
+  }
+});
+
+window.addEventListener("resize", () => {
+  cancelSelection();
+  positions = measurePositions();
+  renderGame();
+});
+
+// Initial display
+
+if (matchMedia("(pointer: coarse)").matches) {
+  requireElement("#tap").textContent = "Tap to rotate";
+}
+
+table.classList.add("instant");
+updateSoundButton();
+updateClock();
+renderGame();
+resumeTimer();
+
+requestAnimationFrame(() => requestAnimationFrame(() => table.classList.remove("instant")));
+setInterval(updateClock, 500);
