@@ -5,6 +5,7 @@ const storageKey = "hexsep.v1";
 const savedMoveLimit = 40;
 
 export interface SavedGame {
+  puzzle: number;
   slots: Slots;
   history: Slots[];
   playing: boolean;
@@ -64,14 +65,25 @@ export function saveGame(game: SavedGame): void {
   }
 }
 
-export function loadGame(): SavedGame | null {
-  try {
-    const savedText = localStorage.getItem(storageKey);
-    if (!savedText) return null;
+function readSavedData(): Partial<Record<keyof SavedGame, unknown>> {
+  return JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+}
 
-    const saved: Partial<Record<keyof SavedGame, unknown>> = JSON.parse(savedText);
+// The sound setting carries over from one day's puzzle to the next.
+export function loadSoundSetting(): boolean {
+  try {
+    return readSavedData().sound !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function loadGame(puzzleNumber: number): SavedGame | null {
+  try {
+    const saved = readSavedData();
 
     if (
+      saved.puzzle !== puzzleNumber ||
       !Array.isArray(saved.history) ||
       typeof saved.playing !== "boolean" ||
       typeof saved.sound !== "boolean" ||
@@ -82,6 +94,7 @@ export function loadGame(): SavedGame | null {
       return null;
 
     return {
+      puzzle: puzzleNumber,
       slots: parseSlots(saved.slots),
       history: saved.history.map(parseSlots),
       playing: saved.playing,

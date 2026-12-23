@@ -2,6 +2,8 @@
 
 Drag the seven tiles onto the board. Click or tap a tile to rotate it 60° clockwise. Drop one tile on another to swap them. To win, match all 12 pairs of touching edges. A solved board has exactly two pairs of each shape.
 
+Everyone gets the same new puzzle each day, starting at midnight local time. The date seeds the choice of tiles, and each set has one solution, not counting rotations of the whole board. The timer keeps running if you reset the tiles.
+
 ## Development
 
 Use Node.js 22.13 or newer and npm. Install the development tools and start the local server:

@@ -2,11 +2,11 @@ import {
   boardSize,
   shapeAtEdge,
   shapes,
-  tileFaces,
   type Score,
   type Shape,
   type Slots,
 } from "./puzzle.ts";
+import { tileSet } from "./today.ts";
 
 const symbolArtwork: Record<Shape, [color: string, path: string]> = {
   square: ["#405193", "M-15-15H15V15H-15Z"],
@@ -72,7 +72,7 @@ export const dropTargets = Array.from({ length: boardSize * 2 }, (_value, slotIn
   return target;
 });
 
-export const tileButtons = tileFaces.map((faces, tileIndex) => {
+export const tileButtons = tileSet.map((faces, tileIndex) => {
   const button = document.createElement("button");
 
   button.className = "tile";
@@ -167,7 +167,7 @@ export function renderBoard(slots: Slots, positions: Position[], score: Score): 
     if (!tile) return;
 
     const button = tileButtons[tile.tileIndex];
-    const edgeNames = shapes.map((_shape, direction) => shapeAtEdge(tile, direction));
+    const edgeNames = shapes.map((_shape, direction) => shapeAtEdge(tileSet, tile, direction));
 
     positionElement(button, positions[slotIndex]);
     button.disabled = score.solved;

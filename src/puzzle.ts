@@ -1,19 +1,10 @@
-// Read edges clockwise, starting at the right. The first tile is the center
-// of a solved board. The remaining tiles run clockwise from the right.
-export const tileFaces = [
-  ["square", "star", "circle", "cross", "heart", "triangle"],
-  ["triangle", "star", "cross", "square", "heart", "circle"],
-  ["square", "circle", "heart", "triangle", "star", "cross"],
-  ["triangle", "heart", "square", "cross", "star", "circle"],
-  ["cross", "star", "circle", "heart", "triangle", "square"],
-  ["circle", "heart", "square", "star", "cross", "triangle"],
-  ["cross", "heart", "triangle", "circle", "square", "star"],
-] as const;
-
-export type Shape = (typeof tileFaces)[number][number];
-export const shapes = tileFaces[0];
+export const shapes = ["square", "star", "circle", "cross", "heart", "triangle"] as const;
+export type Shape = (typeof shapes)[number];
 export const sideCount = shapes.length;
-export const boardSize = tileFaces.length;
+export const boardSize = 7;
+
+// Each tile lists its shapes clockwise, starting at the right edge.
+export type TileSet = readonly (readonly Shape[])[];
 
 export interface Tile {
   readonly tileIndex: number;
@@ -51,11 +42,11 @@ function wrapDirection(direction: number): number {
   return ((direction % sideCount) + sideCount) % sideCount;
 }
 
-export function shapeAtEdge(tile: Tile, direction: number): Shape {
-  return tileFaces[tile.tileIndex][wrapDirection(direction - tile.turns)];
+export function shapeAtEdge(tileSet: TileSet, tile: Tile, direction: number): Shape {
+  return tileSet[tile.tileIndex][wrapDirection(direction - tile.turns)];
 }
 
-export function scoreBoard(slots: Slots): Score {
+export function scoreBoard(tileSet: TileSet, slots: Slots): Score {
   const counts: Record<Shape, number> = {
     square: 0,
     star: 0,
@@ -73,8 +64,8 @@ export function scoreBoard(slots: Slots): Score {
 
     if (!firstTile || !secondTile) continue;
 
-    const firstShape = shapeAtEdge(firstTile, edge.direction);
-    const secondShape = shapeAtEdge(secondTile, edge.direction + sideCount / 2);
+    const firstShape = shapeAtEdge(tileSet, firstTile, edge.direction);
+    const secondShape = shapeAtEdge(tileSet, secondTile, edge.direction + sideCount / 2);
     const isMatch = firstShape === secondShape;
 
     if (isMatch) {
@@ -90,23 +81,9 @@ export function scoreBoard(slots: Slots): Score {
   return { matches, counts, contacts, solved };
 }
 
-export function createShuffledSlots(): Slots {
-  const tray = tileFaces.map((_faces, tileIndex) => ({
-    tileIndex,
-    turns: Math.floor(Math.random() * sideCount),
-  }));
-
-  for (let lastIndex = tray.length - 1; lastIndex > 0; lastIndex--) {
-    const randomIndex = Math.floor(Math.random() * (lastIndex + 1));
-    [tray[lastIndex], tray[randomIndex]] = [tray[randomIndex], tray[lastIndex]];
-  }
-
-  return [...Array<null>(boardSize).fill(null), ...tray];
-}
-
 // Fix the center orientation during search. Each outer tile has just one
 // orientation that can match its neighbor in the center.
-export function findSolutions(): Tile[][] {
+export function findSolutions(tileSet: TileSet): Tile[][] {
   const solutions: Tile[][] = [];
   const placedTiles: Tile[] = [];
 
@@ -114,7 +91,7 @@ export function findSolutions(): Tile[][] {
     const slotIndex = placedTiles.length;
 
     if (slotIndex === boardSize) {
-      if (!scoreBoard(placedTiles).solved) return;
+      if (!scoreBoard(tileSet, placedTiles).solved) return;
 
       for (let rotation = 0; rotation < sideCount; rotation++) {
         solutions.push(
@@ -130,23 +107,30 @@ export function findSolutions(): Tile[][] {
       return;
     }
 
-    for (const [tileIndex, faces] of tileFaces.entries()) {
+    for (const [tileIndex, faces] of tileSet.entries()) {
       if (placedTiles.some((tile) => tile.tileIndex === tileIndex)) continue;
 
       let turns = 0;
 
       if (slotIndex > 0) {
         const direction = slotIndex - 1;
-        const requiredShape = shapeAtEdge(placedTiles[0], direction);
+        const requiredShape = shapeAtEdge(tileSet, placedTiles[0], direction);
         turns = wrapDirection(direction + sideCount / 2 - faces.indexOf(requiredShape));
       }
 
-      placedTiles.push({ tileIndex, turns });
+      const tile = { tileIndex, turns };
 
-      if (scoreBoard(placedTiles).contacts.every((contact) => contact.matches)) {
-        placeNextTile();
-      }
+      // The first outer tile has no outer neighbor yet. The final score check
+      // covers the edge between the first and last outer tiles.
+      if (
+        slotIndex > 1 &&
+        shapeAtEdge(tileSet, placedTiles[slotIndex - 1], slotIndex) !==
+          shapeAtEdge(tileSet, tile, slotIndex + sideCount / 2)
+      )
+        continue;
 
+      placedTiles.push(tile);
+      placeNextTile();
       placedTiles.pop();
     }
   }

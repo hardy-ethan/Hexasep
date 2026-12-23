@@ -11,25 +11,28 @@ import {
   tileButtons,
   tray,
 } from "./board.ts";
-import { boardSize, createShuffledSlots, scoreBoard, type Slots } from "./puzzle.ts";
+import { millisecondsUntilNextPuzzle, puzzleNumberFor } from "./daily.ts";
+import { boardSize, scoreBoard, type Slots } from "./puzzle.ts";
 import { shareResult } from "./share.ts";
-import { loadGame, saveGame } from "./storage.ts";
+import { loadGame, loadSoundSetting, saveGame } from "./storage.ts";
+import { puzzleNumber, startingSlots, tileSet } from "./today.ts";
 
 const timer = requireElement("#timer");
 const undoButton = requireElement<HTMLButtonElement>("#undoMove");
-const replayButton = requireElement<HTMLButtonElement>("#again");
+const countdown = requireElement("#countdown");
+const nextPuzzleButton = requireElement<HTMLButtonElement>("#nextPuzzle");
 const shareButton = requireElement<HTMLButtonElement>("#share");
 const soundButton = requireElement<HTMLButtonElement>("#audio");
 const instructions = requireElement<HTMLDialogElement>("#info");
 const resetDialog = requireElement<HTMLDialogElement>("#resetGame");
 
-const savedGame = loadGame();
-let slots = savedGame?.slots ?? createShuffledSlots();
+const savedGame = loadGame(puzzleNumber);
+let slots = savedGame?.slots ?? startingSlots;
 let moveHistory = savedGame?.history ?? [];
 let hasStarted = savedGame?.playing ?? false;
 let elapsedMilliseconds = savedGame?.elapsed ?? 0;
-let soundEnabled = savedGame?.sound ?? true;
-let score = scoreBoard(slots);
+let soundEnabled = loadSoundSetting();
+let score = scoreBoard(tileSet, slots);
 let positions = measurePositions();
 let timerStartedAt: number | null = null;
 
@@ -48,6 +51,24 @@ function updateClock(): void {
   timer.textContent = [minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
 }
 
+function updateCountdown(): void {
+  const now = new Date();
+  const newPuzzleReady = puzzleNumberFor(now) !== puzzleNumber;
+
+  // Leave a started or solved puzzle on screen when midnight passes.
+  if (newPuzzleReady && !hasStarted && !selection && !document.querySelector("dialog[open]")) {
+    location.reload();
+    return;
+  }
+
+  const totalMinutes = Math.ceil(millisecondsUntilNextPuzzle(now) / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+
+  countdown.textContent = `Next puzzle in ${hours ? `${hours}h ` : ""}${totalMinutes % 60}m`;
+  countdown.hidden = newPuzzleReady;
+  nextPuzzleButton.hidden = !newPuzzleReady;
+}
+
 function pauseTimer(): void {
   elapsedMilliseconds = elapsedTime();
   timerStartedAt = null;
@@ -63,6 +84,7 @@ function resumeTimer(): void {
 
 function saveProgress(): void {
   saveGame({
+    puzzle: puzzleNumber,
     slots,
     history: moveHistory,
     playing: hasStarted,
@@ -100,7 +122,7 @@ function commitMove(nextSlots: Slots, action: "rotate" | "drop"): void {
 
   moveHistory.push(slots);
   slots = nextSlots;
-  score = scoreBoard(slots);
+  score = scoreBoard(tileSet, slots);
   hasStarted = true;
 
   if (score.solved) pauseTimer();
@@ -115,7 +137,7 @@ function commitMove(nextSlots: Slots, action: "rotate" | "drop"): void {
     playChime(score.solved ? "win" : moveSound);
   }
 
-  if (score.solved) replayButton.focus({ preventScroll: true });
+  if (score.solved) shareButton.focus({ preventScroll: true });
 }
 
 function rotateTile(slotIndex: number, turns: number): void {
@@ -144,7 +166,7 @@ function undoMove(): void {
   if (!previousSlots) return;
 
   slots = previousSlots;
-  score = scoreBoard(slots);
+  score = scoreBoard(tileSet, slots);
   renderGame();
   saveProgress();
 
@@ -154,17 +176,13 @@ function undoMove(): void {
 
 function resetGame(): void {
   cancelSelection();
-  slots = createShuffledSlots();
-  score = scoreBoard(slots);
+  slots = startingSlots;
+  score = scoreBoard(tileSet, slots);
   moveHistory = [];
-  hasStarted = false;
-  elapsedMilliseconds = 0;
-  timerStartedAt = null;
 
-  updateClock();
   renderGame();
   saveProgress();
-  announce("Puzzle reset");
+  announce("All tiles returned to the tray");
 }
 
 // Shared selection state
@@ -398,7 +416,7 @@ function showShareStatus(message: string): void {
 }
 
 async function shareFinishedGame(): Promise<void> {
-  const outcome = await shareResult(timer.textContent ?? "");
+  const outcome = await shareResult(puzzleNumber, timer.textContent ?? "");
 
   if (outcome === "copied") showShareStatus("Copied!");
   else if (outcome === "failed") showShareStatus("Copy failed");
@@ -423,7 +441,7 @@ function showDialog(dialog: HTMLDialogElement): void {
 
 requireElement("#help").onclick = () => showDialog(instructions);
 undoButton.onclick = undoMove;
-replayButton.onclick = resetGame;
+nextPuzzleButton.onclick = () => location.reload();
 shareButton.onclick = shareFinishedGame;
 
 soundButton.onclick = () => {
@@ -505,11 +523,16 @@ if (matchMedia("(pointer: coarse)").matches) {
   requireElement("#tap").textContent = "Tap to rotate";
 }
 
+requireElement("#puzzleNumber").textContent = String(puzzleNumber);
 table.classList.add("instant");
 updateSoundButton();
 updateClock();
+updateCountdown();
 renderGame();
 resumeTimer();
 
 requestAnimationFrame(() => requestAnimationFrame(() => table.classList.remove("instant")));
-setInterval(updateClock, 500);
+setInterval(() => {
+  updateClock();
+  updateCountdown();
+}, 500);

@@ -453,6 +453,11 @@ summary {
 #finishedActions {
   margin-top: var(--gap);
 }
+#countdown {
+  color: #646559;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 .tile .face {
   stroke: none;
 }
