@@ -14,11 +14,13 @@ import {
 import { millisecondsUntilNextPuzzle, puzzleNumberFor } from "./daily.ts";
 import { boardSize, scoreBoard, type Slots } from "./puzzle.ts";
 import { shareResult } from "./share.ts";
+import { planSolution } from "./solve.ts";
 import { loadGame, loadSoundSetting, saveGame } from "./storage.ts";
 import { puzzleNumber, startingSlots, tileSet } from "./today.ts";
 
 const timer = requireElement("#timer");
 const undoButton = requireElement<HTMLButtonElement>("#undoMove");
+const startOverButton = requireElement<HTMLButtonElement>("#startOver");
 const countdown = requireElement("#countdown");
 const nextPuzzleButton = requireElement<HTMLButtonElement>("#nextPuzzle");
 const shareButton = requireElement<HTMLButtonElement>("#share");
@@ -35,6 +37,7 @@ let soundEnabled = loadSoundSetting();
 let score = scoreBoard(tileSet, slots);
 let positions = measurePositions();
 let timerStartedAt: number | null = null;
+let isAutoSolving = false;
 
 // Timing and persistence
 
@@ -105,7 +108,7 @@ function renderGame(): void {
   requireElement("#counts").innerHTML = pairCounts;
   requireElement("#victory").hidden = !score.solved;
   requireElement("#finishedActions").hidden = !score.solved;
-  undoButton.disabled = !moveHistory.length || score.solved;
+  undoButton.disabled = !moveHistory.length || score.solved || isAutoSolving;
 
   if (score.solved) {
     requireElement("#finish").textContent = timer.textContent;
@@ -116,7 +119,7 @@ function renderGame(): void {
 // Moves and undo
 
 function commitMove(nextSlots: Slots, action: "rotate" | "drop"): void {
-  if (score.solved || selection) return;
+  if (score.solved || selection || isAutoSolving) return;
 
   const previousMatches = score.matches;
 
@@ -160,7 +163,7 @@ function moveTile(source: number, destination: number): void {
 }
 
 function undoMove(): void {
-  if (score.solved || selection) return;
+  if (score.solved || selection || isAutoSolving) return;
 
   const previousSlots = moveHistory.pop();
   if (!previousSlots) return;
@@ -235,7 +238,7 @@ function cancelSelection(): void {
 // Pointer input
 
 function beginPointerSelection(event: PointerEvent, tileIndex: number): void {
-  if (score.solved || selection || event.button !== 0) return;
+  if (score.solved || selection || isAutoSolving || event.button !== 0) return;
 
   const source = findTileSlot(tileIndex);
   const button = tileButtons[tileIndex];
@@ -363,7 +366,7 @@ function adjacentSlot(currentSlot: number, horizontal: number, vertical: number)
 }
 
 function handleTileKey(event: KeyboardEvent, tileIndex: number): void {
-  if (score.solved || (selection && "pointerIdentifier" in selection)) return;
+  if (score.solved || isAutoSolving || (selection && "pointerIdentifier" in selection)) return;
   if (event.key === "Tab") return cancelSelection();
 
   const source = findTileSlot(tileIndex);
@@ -451,7 +454,7 @@ soundButton.onclick = () => {
   if (soundEnabled) playChime("rotate");
 };
 
-requireElement("#startOver").onclick = () => {
+startOverButton.onclick = () => {
   if (hasStarted && !score.solved) showDialog(resetDialog);
   else resetGame();
 };
@@ -472,6 +475,60 @@ for (const dialog of [instructions, resetDialog]) {
     if (!containsPointer(dialog.getBoundingClientRect(), event)) dialog.close();
   });
 }
+
+// Automatic solve, available only from the browser console as solve()
+
+const autoSolveStepDelay = 450;
+
+function playAutoSolveStep(steps: Slots[]): void {
+  const [nextSlots, ...remainingSteps] = steps;
+  const previousSlots = slots;
+  const previousMatches = score.matches;
+
+  moveHistory.push(slots);
+  slots = nextSlots;
+  score = scoreBoard(tileSet, slots);
+  if (score.solved) pauseTimer();
+
+  // Raise the tile that is moving into place above the others.
+  slots.forEach((tile, slotIndex) => {
+    if (!tile) return;
+    const isMoving = slotIndex < boardSize && tile !== previousSlots[slotIndex];
+    tileButtons[tile.tileIndex].classList.toggle("moving", isMoving);
+  });
+  renderGame();
+  saveProgress();
+
+  if (soundEnabled) {
+    const moveSound = score.matches > previousMatches ? "match" : "drop";
+    playChime(score.solved ? "win" : moveSound);
+  }
+
+  window.setTimeout(() => {
+    if (remainingSteps.length) return playAutoSolveStep(remainingSteps);
+
+    tileButtons.forEach((button) => button.classList.remove("moving"));
+    isAutoSolving = false;
+    startOverButton.disabled = false;
+  }, autoSolveStepDelay);
+}
+
+function autoSolve(): string {
+  if (isAutoSolving) return "Already solving.";
+  if (score.solved) return "This puzzle is already solved.";
+
+  cancelSelection();
+  for (const dialog of [instructions, resetDialog]) dialog.close();
+  isAutoSolving = true;
+  startOverButton.disabled = true;
+  hasStarted = true;
+  resumeTimer();
+
+  playAutoSolveStep(planSolution(tileSet, slots));
+  return "Solving.";
+}
+
+Object.assign(window, { solve: autoSolve });
 
 // Input and page lifecycle
 
