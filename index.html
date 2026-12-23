@@ -59,6 +59,7 @@
         Hexasep
       </h1>
       <div class="stats">
+        <span>Puzzle #<span class="puzzle-number"></span></span>
         <span>
           <svg><use href="#clock" /></svg>
           <time id="timer">00:00</time>
@@ -67,7 +68,7 @@
           <svg><use href="#link" /></svg>
           <strong id="matched">0</strong>
           <span class="total">/ 12</span>
-          matches
+          <span class="unit">matches</span>
         </span>
       </div>
       <nav aria-label="Game settings">
@@ -122,7 +123,7 @@
         <section id="rack" aria-label="Loose tiles">
           <div id="victory" role="status" hidden>
             <img src="assets/mark.svg" alt="" />
-            <h2>Puzzle #<span id="puzzleNumber"></span> solved!</h2>
+            <h2>Puzzle #<span class="puzzle-number"></span> solved!</h2>
             <p>You matched all 12 pairs in <b id="finish"></b>.</p>
             <div id="pairs"></div>
           </div>

@@ -523,7 +523,9 @@ if (matchMedia("(pointer: coarse)").matches) {
   requireElement("#tap").textContent = "Tap to rotate";
 }
 
-requireElement("#puzzleNumber").textContent = String(puzzleNumber);
+document.querySelectorAll(".puzzle-number").forEach((element) => {
+  element.textContent = String(puzzleNumber);
+});
 table.classList.add("instant");
 updateSoundButton();
 updateClock();
