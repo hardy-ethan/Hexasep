@@ -1,10 +1,10 @@
 {
-  "name": "hexsep",
+  "name": "hexasep",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
   "scripts": {
-    "bundle": "esbuild src/game.ts --bundle --target=es2022 --outfile=generated/hexsep.js",
+    "bundle": "esbuild src/game.ts --bundle --target=es2022 --outfile=generated/hexasep.js",
     "dev": "npm run bundle -- --watch --servedir=. --serve=127.0.0.1:8000",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",

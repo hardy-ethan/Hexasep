@@ -1,10 +1,10 @@
-const gameUrl = "https://hexsep.hardyethan.com/";
+const gameUrl = "https://hexasep.hardyethan.com/";
 
 export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
 
 // Open the share sheet on touch devices. Copy the result everywhere else.
 export async function shareResult(time: string): Promise<ShareOutcome> {
-  const text = `I solved Hexsep in ${time}!`;
+  const text = `I solved Hexasep in ${time}!`;
 
   if ("share" in navigator && matchMedia("(pointer: coarse)").matches) {
     try {

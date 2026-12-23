@@ -1,5 +1,6 @@
 import { boardSize, type Slots } from "./puzzle.ts";
 
+// This key predates the rename to Hexasep. Changing it would lose saved games.
 const storageKey = "hexsep.v1";
 const savedMoveLimit = 40;
 
