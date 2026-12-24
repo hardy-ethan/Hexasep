@@ -29,13 +29,6 @@ jobs:
       - run: npm test
       - run: npm run build
 
-      - name: Collect browser files
-        run: |
-          mkdir -p _site/generated
-          cp index.html style.css _site/
-          cp -R assets _site/
-          cp generated/hexasep.js _site/generated/
-
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

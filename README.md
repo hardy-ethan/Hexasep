@@ -15,7 +15,7 @@ npm run dev
 
 Open [the local game](http://127.0.0.1:8000/). The server recompiles TypeScript as you edit. Refresh the page to see changes.
 
-Run `npm test` to check the puzzle rules. Run `npm run build` to type-check the project and generate the browser script.
+Run `npm test` to check the puzzle rules. Run `npm run build` to type-check the project and generate the production site in `_site/`. Production URLs for scripts, stylesheets, and artwork include a content hash in the `?v=` query parameter. Changing an image also updates the URL of any script or stylesheet that references it.
 
 ## Deployment
 

@@ -8,7 +8,7 @@
     "dev": "npm run bundle -- --watch --servedir=. --serve=127.0.0.1:8000",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "build": "npm run check && npm run bundle"
+    "build": "npm run check && node scripts/build.js"
   },
   "devDependencies": {
     "@types/node": "24.12.2",

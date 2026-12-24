@@ -72,7 +72,10 @@ export const dropTargets = Array.from({ length: boardSize * 2 }, (_value, slotIn
   return target;
 });
 
+declare const TILE_URLS: Record<number, string>;
+
 export const tileButtons = tileSet.map((faces, tileIndex) => {
+  const artwork = typeof TILE_URLS === "undefined" ? `assets/tile${tileIndex}.jpg` : TILE_URLS[tileIndex];
   const button = document.createElement("button");
 
   button.className = "tile";
@@ -81,7 +84,7 @@ export const tileButtons = tileSet.map((faces, tileIndex) => {
       <defs><clipPath id="clip${tileIndex}"><path d="${tileOutline}"/></clipPath></defs>
       <path class="base" d="${tileOutline}" fill="#985325" stroke="#733a19" stroke-width="1.3"/>
       <g class="rotor">
-        <image href="assets/tile${tileIndex}.jpg" x="-89" y="-103" width="178" height="206" clip-path="url(#clip${tileIndex})"/>
+        <image href="${artwork}" x="-89" y="-103" width="178" height="206" clip-path="url(#clip${tileIndex})"/>
         ${faces.map(drawEngraving).join("")}
       </g>
       <g class="mark">
