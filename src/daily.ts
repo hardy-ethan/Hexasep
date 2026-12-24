@@ -1,4 +1,4 @@
-import { boardSize, findSolutions, shapes, sideCount, type Slots, type TileSet } from "./puzzle.ts";
+import { boardSize, findSolutions, scoreBoard, shapes, sideCount, type Slots, type TileSet } from "./puzzle.ts";
 
 const millisecondsPerDay = 86_400_000;
 const firstPuzzleDay = Date.UTC(2026, 11, 23);
@@ -52,7 +52,17 @@ export function createDailyPuzzle(puzzleNumber: number): DailyPuzzle {
   const random = createRandom(puzzleNumber);
   let tileSet: TileSet;
 
-  // About 1 in 180 random sets has one solution, counted once per board rotation.
+  // Preserve the original tiles and saved positions for the two published puzzles.
+  // This filter only selects the tile set. Every full edge match wins.
+  function solutionCount(tiles: TileSet): number {
+    const solutions = findSolutions(tiles);
+    if (puzzleNumber > 2) return solutions.length;
+    return solutions.filter((board) => {
+      const { counts } = scoreBoard(tiles, board);
+      return shapes.every((shape) => counts[shape] === 2);
+    }).length;
+  }
+
   do {
     const tiles = new Map<string, TileSet[number]>();
 
@@ -65,7 +75,7 @@ export function createDailyPuzzle(puzzleNumber: number): DailyPuzzle {
     }
 
     tileSet = [...tiles.values()];
-  } while (findSolutions(tileSet).length !== sideCount);
+  } while (solutionCount(tileSet) !== sideCount);
 
   const tray = shuffle(
     tileSet.map((_faces, tileIndex) => ({ tileIndex, turns: random(sideCount) })),

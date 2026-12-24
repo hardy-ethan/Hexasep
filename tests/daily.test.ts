@@ -18,7 +18,7 @@ test("the countdown ends at local midnight", () => {
   assert.equal(millisecondsUntilNextPuzzle(new Date(2026, 11, 23, 23, 59)), 60_000);
 });
 
-test("each daily puzzle has seven valid tiles, an empty board, and one solution", () => {
+test("each daily puzzle has seven valid tiles, an empty board, and a solution", () => {
   const seen = new Set<string>();
 
   for (let puzzleNumber = 1; puzzleNumber <= 100; puzzleNumber++) {
@@ -27,7 +27,9 @@ test("each daily puzzle has seven valid tiles, an empty board, and one solution"
     assert.equal(tileSet.length, 7);
     for (const faces of tileSet) assert.deepEqual([...faces].sort(), [...shapes].sort());
 
-    assert.equal(findSolutions(tileSet).length, 6);
+    const solutions = findSolutions(tileSet);
+    assert.ok(solutions.length >= 6);
+    if (puzzleNumber > 2) assert.equal(solutions.length, 6);
     assert.equal(scoreBoard(tileSet, startingSlots).matches, 0);
     assert.deepEqual(startingSlots.slice(0, 7), Array(7).fill(null));
     assert.deepEqual(
@@ -58,4 +60,20 @@ test("a puzzle number always produces the same puzzle", () => {
       .join(" "),
     "35 44 65 15 01 54 24",
   );
+});
+
+test("puzzle 2 accepts both arrangements with all 12 edges matched", () => {
+  const { tileSet } = createDailyPuzzle(2);
+  const turns = [0, 1, 0, 3, 3, 5, 4];
+  const board = [3, 4, 5, 1, 2, 0, 6].map((tileIndex, i) => ({ tileIndex, turns: turns[i] }));
+  const score = scoreBoard(tileSet, board);
+
+  assert.equal(score.matches, 12);
+  assert.equal(score.counts.star, 3);
+  assert.equal(score.counts.circle, 1);
+  assert.equal(score.solved, true);
+  assert.equal(findSolutions(tileSet).length, 12);
+
+  [board[2], board[3]] = [board[3], board[2]];
+  assert.equal(scoreBoard(tileSet, board).solved, true);
 });

@@ -217,11 +217,11 @@ export function renderPairCounts(score: Score): string {
       const [color, path] = symbolArtwork[shape];
       const count = score.counts[shape];
 
-      return `<span aria-label="${shape}: ${count} of 2">
+      return `<span aria-label="${shape}: ${count} pairs">
       <svg viewBox="-22 -22 44 44" aria-hidden="true">
         <path d="${path}" fill="${color}"/>
       </svg>
-      ${count} / 2
+      ${count}
     </span>`;
     })
     .join("");

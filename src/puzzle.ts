@@ -76,7 +76,7 @@ export function scoreBoard(tileSet: TileSet, slots: Slots): Score {
     contacts.push({ ...edge, matches: isMatch });
   }
 
-  const solved = matches === sharedEdges.length && shapes.every((shape) => counts[shape] === 2);
+  const solved = matches === sharedEdges.length;
 
   return { matches, counts, contacts, solved };
 }
