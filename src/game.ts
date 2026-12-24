@@ -28,7 +28,12 @@ const soundButton = requireElement<HTMLButtonElement>("#audio");
 const instructions = requireElement<HTMLDialogElement>("#info");
 const resetDialog = requireElement<HTMLDialogElement>("#resetGame");
 
+const marker = requireElement<HTMLDialogElement>("#marker");
+const dialogs = [instructions, resetDialog, marker];
+const clearMark = requireElement<HTMLButtonElement>("#clearMark");
+
 const savedGame = loadGame(puzzleNumber);
+const marks = new Map(savedGame?.marks);
 let slots = savedGame?.slots ?? startingSlots;
 let moveHistory = savedGame?.history ?? [];
 let hasStarted = savedGame?.playing ?? false;
@@ -90,6 +95,7 @@ function saveProgress(): void {
     puzzle: puzzleNumber,
     slots,
     history: moveHistory,
+    marks: [...marks],
     playing: hasStarted,
     elapsed: elapsedTime(),
     sound: soundEnabled,
@@ -101,7 +107,7 @@ function announce(message: string): void {
 }
 
 function renderGame(): void {
-  renderBoard(slots, positions, score);
+  renderBoard(slots, positions, score, marks);
 
   const pairCounts = renderPairCounts(score);
   requireElement("#matched").textContent = String(score.matches);
@@ -182,6 +188,7 @@ function resetGame(): void {
   slots = startingSlots;
   score = scoreBoard(tileSet, slots);
   moveHistory = [];
+  marks.clear();
 
   renderGame();
   saveProgress();
@@ -201,6 +208,7 @@ interface PointerSelection extends Selection {
   startLeft: number;
   startTop: number;
   moved: boolean;
+  holdTimer: number;
 }
 
 let selection: Selection | PointerSelection | null = null;
@@ -223,6 +231,7 @@ function highlightDestination(destination: number): void {
 }
 
 function releaseSelection(): void {
+  if (selection && "pointerIdentifier" in selection) clearTimeout(selection.holdTimer);
   highlightDestination(-1);
   selection?.button.classList.remove("dragging", "moving");
   selection = null;
@@ -235,10 +244,45 @@ function cancelSelection(): void {
   renderGame();
 }
 
+function setMark(tileIndex: number, mark: number | null): void {
+  if (score.solved || selection || isAutoSolving) return;
+  if (mark === null) marks.delete(tileIndex);
+  else marks.set(tileIndex, mark);
+
+  renderGame();
+  saveProgress();
+  const status = mark === null ? "unmarked" : `marked ${mark}`;
+  announce(`Tile ${tileIndex + 1} ${status}`);
+}
+
+function chooseMark(tileIndex: number): void {
+  const current = marks.get(tileIndex);
+  const used = new Set(marks.values());
+
+  function choose(mark: number | null): void {
+    marker.close();
+    setMark(tileIndex, mark);
+  }
+
+  marker.querySelectorAll<HTMLButtonElement>("#markOptions button[value]").forEach((button) => {
+    const mark = Number(button.value);
+    const inUse = used.has(mark);
+    button.classList.toggle("in-use", inUse);
+    button.setAttribute("aria-label", inUse ? `${mark}, in use` : button.value);
+    button.setAttribute("aria-pressed", String(mark === current));
+    button.onclick = () => choose(mark);
+  });
+  clearMark.disabled = current === undefined;
+  clearMark.onclick = () => choose(null);
+  showDialog(marker);
+}
+
 // Pointer input
 
 function beginPointerSelection(event: PointerEvent, tileIndex: number): void {
-  if (score.solved || selection || isAutoSolving || event.button !== 0) return;
+  if (score.solved || selection || isAutoSolving) return;
+  if (event.button !== 0) return;
+  if (event.ctrlKey) return chooseMark(tileIndex);
 
   const source = findTileSlot(tileIndex);
   const button = tileButtons[tileIndex];
@@ -251,6 +295,11 @@ function beginPointerSelection(event: PointerEvent, tileIndex: number): void {
     startLeft: event.clientX,
     startTop: event.clientY,
     moved: false,
+    holdTimer: window.setTimeout(() => {
+      // Consume the press so lifting the pointer cannot also rotate the tile.
+      releaseSelection();
+      chooseMark(tileIndex);
+    }, 400),
   };
 
   button.setPointerCapture(event.pointerId);
@@ -293,7 +342,11 @@ function trackPointer(event: PointerEvent): void {
     event.clientX - selection.startLeft,
     event.clientY - selection.startTop,
   );
-  if (!selection.moved && movement < 5) return;
+  if (!selection.moved) {
+    const dragThreshold = event.pointerType === "touch" ? 9 : 5;
+    if (movement < dragThreshold) return;
+    clearTimeout(selection.holdTimer);
+  }
 
   selection.moved = true;
   selection.button.classList.add("dragging", "moving");
@@ -371,6 +424,18 @@ function handleTileKey(event: KeyboardEvent, tileIndex: number): void {
 
   const source = findTileSlot(tileIndex);
   const direction = arrowDirections.get(event.key);
+
+  const shortcut = event.metaKey || event.ctrlKey || event.altKey;
+  if (!selection && !shortcut && /^[0-7]$/.test(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) setMark(tileIndex, Number(event.key) || null);
+    return;
+  }
+  if (!selection && !shortcut && event.key.toLowerCase() === "m") {
+    event.preventDefault();
+    if (!event.repeat) chooseMark(tileIndex);
+    return;
+  }
 
   if (event.key === "Enter" && !selection) {
     event.preventDefault();
@@ -455,7 +520,7 @@ soundButton.onclick = () => {
 };
 
 startOverButton.onclick = () => {
-  if (hasStarted && !score.solved) showDialog(resetDialog);
+  if ((hasStarted || marks.size) && !score.solved) showDialog(resetDialog);
   else resetGame();
 };
 
@@ -464,7 +529,7 @@ requireElement("#confirm").onclick = () => {
   resetGame();
 };
 
-for (const dialog of [instructions, resetDialog]) {
+for (const dialog of dialogs) {
   dialog.addEventListener("close", resumeTimer);
 
   dialog.querySelectorAll<HTMLButtonElement>(".close, .dismiss").forEach((button) => {
@@ -518,7 +583,7 @@ function autoSolve(): string {
   if (score.solved) return "This puzzle is already solved.";
 
   cancelSelection();
-  for (const dialog of [instructions, resetDialog]) dialog.close();
+  for (const dialog of dialogs) dialog.close();
   isAutoSolving = true;
   startOverButton.disabled = true;
   hasStarted = true;
@@ -534,13 +599,24 @@ Object.assign(window, { solve: autoSolve });
 
 tileButtons.forEach((button, tileIndex) => {
   button.addEventListener("pointerdown", (event) => beginPointerSelection(event, tileIndex));
-  button.addEventListener("contextmenu", (event) => event.preventDefault());
+  // Suppress a synthetic tap if the picker opened under the finger.
+  button.addEventListener("touchend", (event) => {
+    if (marker.open && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  // Opening the dialog on right-button down would redirect contextmenu to it.
+  button.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    if (!score.solved && !selection && !isAutoSolving && !marker.open) chooseMark(tileIndex);
+  });
   button.addEventListener("keydown", (event) => handleTileKey(event, tileIndex));
 
   button.addEventListener("click", (event) => {
     if (event.detail === 0 && !selection) rotateTile(findTileSlot(tileIndex), 1);
   });
 });
+
+// A touch hold or Control-click can open the picker before the native menu fires.
+marker.addEventListener("contextmenu", (event) => event.preventDefault());
 
 window.addEventListener("pointermove", trackPointer);
 window.addEventListener("pointerup", finishPointerSelection);
@@ -578,6 +654,7 @@ window.addEventListener("resize", () => {
 
 if (matchMedia("(pointer: coarse)").matches) {
   requireElement("#tap").textContent = "Tap to rotate";
+  requireElement("#markHint").textContent = "Hold to mark";
 }
 
 document.querySelectorAll(".puzzle-number").forEach((element) => {

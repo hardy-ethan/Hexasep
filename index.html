@@ -38,6 +38,9 @@
           <path d="m9 5-6 5 6 5M4 10h10a7 7 0 0 1 7 7v2" />
         </symbol>
         <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.2 10a9 9 0 1 1 .7 6" /></symbol>
+        <symbol id="numberSign" viewBox="0 0 24 24">
+          <path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17" />
+        </symbol>
         <symbol id="drag" viewBox="0 0 24 24">
           <path
             d="M12 2v20M2 12h20M8.5 5.5 12 2l3.5 3.5m0 13L12 22l-3.5-3.5m-3-10L2 12l3.5 3.5m13 0L22 12l-3.5-3.5"
@@ -140,6 +143,10 @@
           <svg><use href="#rotate" /></svg>
           <span id="tap">Click to rotate</span>
         </span>
+        <span>
+          <svg><use href="#numberSign" /></svg>
+          <span id="markHint">Right-click to mark</span>
+        </span>
       </div>
 
       <div class="actions">
@@ -164,6 +171,23 @@
 
     <div id="announce" class="sr" role="status"></div>
 
+    <dialog id="marker" aria-labelledby="markerHeading">
+      <button class="close" aria-label="Close">
+        <svg><use href="#close" /></svg>
+      </button>
+      <h2 id="markerHeading">Number Tile</h2>
+      <div id="markOptions">
+        <button value="1">1</button>
+        <button value="2">2</button>
+        <button value="3">3</button>
+        <button value="4">4</button>
+        <button value="5">5</button>
+        <button value="6">6</button>
+        <button value="7">7</button>
+        <button id="clearMark">Clear</button>
+      </div>
+    </dialog>
+
     <dialog id="info" aria-labelledby="heading">
       <button class="close" aria-label="Close">
         <svg><use href="#close" /></svg>
@@ -180,11 +204,14 @@
         <b>Click or tap</b>
         to rotate it one step clockwise.
       </p>
+      <p>
+        <b>Press and hold a tile</b> or right-click it to choose a number. Repeat to change or clear the mark.
+      </p>
       <p>A green check marks a match. A red X means the two shapes differ.</p>
       <details>
         <summary>Keyboard controls</summary>
         <p>
-          Press Tab to select a tile. Press Enter to rotate it clockwise, or Shift + Enter to rotate
+          Press Tab to select a tile. Press 1–7 to number it, 0 to clear it, or M to choose a mark. Press Enter to rotate it clockwise, or Shift + Enter to rotate
           it counterclockwise. Press Space to pick it up. Use the arrow keys to choose a position.
           Then press Space to drop the tile or Esc to cancel. Press Delete to return a tile to the
           tray.
@@ -195,7 +222,7 @@
 
     <dialog id="resetGame" aria-labelledby="resetHeading">
       <h2 id="resetHeading">Reset puzzle?</h2>
-      <p>All seven tiles will return to the tray. The timer keeps running.</p>
+      <p>All seven tiles will return to the tray and all marks will be cleared. The timer keeps running.</p>
       <div class="choices">
         <button class="dismiss">Cancel</button>
         <button class="primary" id="confirm">Reset</button>

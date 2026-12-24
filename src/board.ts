@@ -76,12 +76,17 @@ export const tileButtons = tileSet.map((faces, tileIndex) => {
   const button = document.createElement("button");
 
   button.className = "tile";
+  button.setAttribute("aria-keyshortcuts", "M 1 2 3 4 5 6 7 0");
   button.innerHTML = `<svg class="face" viewBox="-89 -103 178 206" aria-hidden="true">
       <defs><clipPath id="clip${tileIndex}"><path d="${tileOutline}"/></clipPath></defs>
       <path class="base" d="${tileOutline}" fill="#985325" stroke="#733a19" stroke-width="1.3"/>
       <g class="rotor">
         <image href="assets/tile${tileIndex}.jpg" x="-89" y="-103" width="178" height="206" clip-path="url(#clip${tileIndex})"/>
         ${faces.map(drawEngraving).join("")}
+      </g>
+      <g class="mark">
+        <circle r="31" fill="#204e42" stroke="#fff4d4" stroke-width="3"/>
+        <text y="17" text-anchor="middle" font-size="49" font-weight="700" fill="#fff4d4"></text>
       </g>
       <path class="touch" d="${tileOutline}" fill="transparent"/>
     </svg>`;
@@ -161,7 +166,12 @@ const rotatingFaces = tileButtons.map((button) => {
   return face;
 });
 
-export function renderBoard(slots: Slots, positions: Position[], score: Score): void {
+export function renderBoard(
+  slots: Slots,
+  positions: Position[],
+  score: Score,
+  marks: ReadonlyMap<number, number>,
+): void {
   slots.forEach((tile, slotIndex) => {
     dropTargets[slotIndex].hidden = slotIndex >= boardSize && tile !== null;
     if (!tile) return;
@@ -171,12 +181,15 @@ export function renderBoard(slots: Slots, positions: Position[], score: Score): 
 
     positionElement(button, positions[slotIndex]);
     button.disabled = score.solved;
+    const mark = score.solved ? undefined : marks.get(tile.tileIndex);
+    button.classList.toggle("marked", mark !== undefined);
+    button.querySelector(".mark text")!.textContent = String(mark ?? "");
     button.classList.toggle("placed", slotIndex < boardSize);
     rotatingFaces[tile.tileIndex].style.transform = `rotate(${tile.turns * 60}deg)`;
 
     button.setAttribute(
       "aria-label",
-      `Tile ${tile.tileIndex + 1}, ${locationName(slotIndex)}. Clockwise from right: ${edgeNames.join(", ")}`,
+      `Tile ${tile.tileIndex + 1}, ${mark !== undefined ? `marked ${mark}, ` : ""}${locationName(slotIndex)}. Clockwise from right: ${edgeNames.join(", ")}`,
     );
   });
 

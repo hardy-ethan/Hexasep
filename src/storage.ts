@@ -4,10 +4,26 @@ import { boardSize, type Slots } from "./puzzle.ts";
 const storageKey = "hexsep.v1";
 const savedMoveLimit = 40;
 
+function parseMarks(value: unknown): [number, number][] {
+  const marks: [number, number][] = [];
+  if (!Array.isArray(value)) return marks;
+
+  for (const entry of value) {
+    if (!Array.isArray(entry)) continue;
+    const [id, mark] = entry;
+    if (!Number.isInteger(id) || id < 0 || id >= boardSize) continue;
+    if (Number.isInteger(mark) && mark >= 1 && mark <= boardSize) {
+      marks.push([id, mark]);
+    }
+  }
+  return marks;
+}
+
 export interface SavedGame {
   puzzle: number;
   slots: Slots;
   history: Slots[];
+  marks: [number, number][];
   playing: boolean;
   elapsed: number;
   sound: boolean;
@@ -97,6 +113,7 @@ export function loadGame(puzzleNumber: number): SavedGame | null {
       puzzle: puzzleNumber,
       slots: parseSlots(saved.slots),
       history: saved.history.map(parseSlots),
+      marks: parseMarks(saved.marks),
       playing: saved.playing,
       elapsed: saved.elapsed,
       sound: saved.sound,
