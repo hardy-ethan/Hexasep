@@ -41,7 +41,7 @@ test("one clockwise turn moves the right edge to the lower right across multiple
   }
 });
 
-test("empty spaces and mismatches never count as completed pairs", () => {
+test("empty spaces and mismatches never count as matches", () => {
   const board: Slots = solvedArrangement.slice();
 
   board[0] = null;

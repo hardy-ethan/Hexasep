@@ -1,6 +1,6 @@
 # Hexasep
 
-Drag the seven tiles onto the board. Click or tap a tile to rotate it 60° clockwise. Drop one tile on another to swap them. To win, match all 12 pairs of touching edges.
+Drag the seven tiles onto the board. Click or tap a tile to rotate it 60° clockwise. Drop one tile on another to swap them. To win, match the shapes everywhere two tiles touch.
 
 Everyone gets the same new puzzle each day, starting at midnight local time. The date seeds the choice of tiles, and puzzles from #3 onward have one solution, not counting rotations of the whole board. The timer keeps running if you reset the tiles.
 

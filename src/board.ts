@@ -211,13 +211,13 @@ export function renderBoard(
   table.classList.toggle("won", score.solved);
 }
 
-export function renderPairCounts(score: Score): string {
+export function renderMatchCounts(score: Score): string {
   return shapes
     .map((shape) => {
       const [color, path] = symbolArtwork[shape];
       const count = score.counts[shape];
 
-      return `<span aria-label="${shape}: ${count} pairs">
+      return `<span aria-label="${shape}: ${count} ${count === 1 ? "match" : "matches"}">
       <svg viewBox="-22 -22 44 44" aria-hidden="true">
         <path d="${path}" fill="${color}"/>
       </svg>

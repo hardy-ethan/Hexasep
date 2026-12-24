@@ -5,7 +5,7 @@ import {
   measurePositions,
   positionElement,
   renderBoard,
-  renderPairCounts,
+  renderMatchCounts,
   requireElement,
   table,
   tileButtons,
@@ -109,16 +109,16 @@ function announce(message: string): void {
 function renderGame(): void {
   renderBoard(slots, positions, score, marks);
 
-  const pairCounts = renderPairCounts(score);
+  const matchCounts = renderMatchCounts(score);
   requireElement("#matched").textContent = String(score.matches);
-  requireElement("#counts").innerHTML = pairCounts;
+  requireElement("#counts").innerHTML = matchCounts;
   requireElement("#victory").hidden = !score.solved;
   requireElement("#finishedActions").hidden = !score.solved;
   undoButton.disabled = !moveHistory.length || score.solved || isAutoSolving;
 
   if (score.solved) {
     requireElement("#finish").textContent = timer.textContent;
-    requireElement("#pairs").innerHTML = pairCounts;
+    requireElement("#pairs").innerHTML = matchCounts;
   }
 }
 
@@ -139,7 +139,7 @@ function commitMove(nextSlots: Slots, action: "rotate" | "drop"): void {
 
   renderGame();
   saveProgress();
-  announce(`${score.matches} of 12 pairs matched`);
+  announce(`${score.matches} of 12 matches`);
 
   if (soundEnabled) {
     const moveSound = score.matches > previousMatches ? "match" : action;
@@ -179,7 +179,7 @@ function undoMove(): void {
   renderGame();
   saveProgress();
 
-  announce(`Move undone. ${score.matches} of 12 pairs matched`);
+  announce(`Move undone. ${score.matches} of 12 matches`);
   if (soundEnabled) playChime("drop");
 }
 
